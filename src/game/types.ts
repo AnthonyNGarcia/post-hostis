@@ -29,6 +29,24 @@ export interface PrologueState {
   complete: boolean
 }
 
+export interface InventoryItem {
+  id: string
+  name: string
+  quantity: number
+}
+
+export interface GameplayState {
+  day: number
+  time: 'Morning' | 'Afternoon' | 'Evening' | 'Night'
+  location: string
+  energy: number
+  money: number
+  food: number
+  inventory: InventoryItem[]
+  party: string[]
+  explored: number
+}
+
 export interface GameSave {
   id: string
   name: string
@@ -38,4 +56,5 @@ export interface GameSave {
     location: string
   }
   prologue: PrologueState
+  game?: GameplayState
 }

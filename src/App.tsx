@@ -17,7 +17,9 @@ import {
   saveGame,
   saveSettings,
 } from './game/storage'
-import type { ChoiceOption, GameSave, GameSettings, Gender, PrologueState } from './game/types'
+import { selectExploreEvent } from './game/eventData'
+import type { ExploreEvent } from './game/eventData'
+import type { ChoiceOption, GameSave, GameSettings, GameplayState, PrologueState, InventoryItem } from './game/types'
 
 type Panel = 'settings' | 'load' | 'attributions' | null
 
@@ -39,46 +41,71 @@ function createPrologue(): PrologueState {
   }
 }
 
-function App() {
+export default function GameApp() {
   const [settings, setSettings] = useState<GameSettings>(loadSettings)
   const [panel, setPanel] = useState<Panel>(null)
   const [saves, setSaves] = useState<GameSave[]>(loadSaves)
   const [activeSave, setActiveSave] = useState<GameSave | null>(null)
+  const [dialogueOpen, setDialogueOpen] = useState(true)
+  const [chestOpen, setChestOpen] = useState(false)
+  const [event, setEvent] = useState<ExploreEvent | null>(null)
+  const [eventText, setEventText] = useState('')
+
+  useEffect(() => saveSettings(settings), [settings])
 
   useEffect(() => {
-    saveSettings(settings)
     document.body.classList.toggle('pg-filter', settings.filterMode === 'pg')
-  }, [settings])
+  }, [settings.filterMode])
 
   useEffect(() => {
-    if (settings.fullscreen && !document.fullscreenElement) {
+    if (!settings.fullscreen && document.fullscreenElement) {
+      void document.exitFullscreen?.()
+    } else if (settings.fullscreen && !document.fullscreenElement) {
       void document.documentElement.requestFullscreen?.().catch(() => undefined)
-    } else if (!document.fullscreenElement && !settings.fullscreen) {
-      return
-    } else if (!settings.fullscreen && document.fullscreenElement) {
-      void document.exitFullscreen?.().catch(() => undefined)
     }
   }, [settings.fullscreen])
 
+  useEffect(() => {
+    if (!settings.sound) return
+    const AudioContextClass = window.AudioContext
+    if (!AudioContextClass) return
+    const context = new AudioContextClass()
+    const master = context.createGain()
+    master.gain.value = 0.018
+    master.connect(context.destination)
+    const oscillators = [55, 82.4].map((frequency) => {
+      const oscillator = context.createOscillator()
+      oscillator.type = 'sine'
+      oscillator.frequency.value = frequency
+      oscillator.detune.value = frequency === 55 ? -8 : 7
+      oscillator.connect(master)
+      oscillator.start()
+      return oscillator
+    })
+    return () => {
+      oscillators.forEach((oscillator) => oscillator.stop())
+      void context.close()
+    }
+  }, [settings.sound])
+
   const refreshSaves = () => setSaves(loadSaves())
 
-  const ensurePrologue = (save: GameSave) => {
-    if (save.prologue) return save
-    return { ...save, prologue: createPrologue() }
+  const ensurePrologue = (save: GameSave): GameSave => {
+    return save.prologue ? save : { ...save, prologue: createPrologue() }
   }
 
   const createGame = () => {
-    const now = new Date()
     const save: GameSave = {
       id: crypto.randomUUID(),
       name: 'Unnamed Survivor',
-      updatedAt: now.toISOString(),
-      world: { turn: 1, location: 'The Outskirts' },
+      updatedAt: new Date().toISOString(),
+      world: { turn: 1, location: 'The Ruins' },
       prologue: createPrologue(),
     }
     saveGame(save)
     refreshSaves()
     setActiveSave(save)
+    setDialogueOpen(true)
   }
 
   const continueGame = () => {
@@ -93,23 +120,168 @@ function App() {
     setActiveSave(save)
   }
 
-  const removeSave = (id: string) => {
-    deleteSave(id)
-    refreshSaves()
+  const advancePrologue = (changes: Partial<PrologueState> = {}, step?: number) => {
+    if (!activeSave) return
+    const prologue = {
+      ...activeSave.prologue,
+      ...changes,
+      step: step ?? activeSave.prologue.step + 1,
+    }
+    updateSave({ ...activeSave, updatedAt: new Date().toISOString(), prologue })
   }
 
-  const updatePrologue = (changes: Partial<PrologueState>, advance = false) => {
+  const startGameplay = (shelter: string) => {
     if (!activeSave) return
-    const next = {
-      ...activeSave,
-      updatedAt: new Date().toISOString(),
-      prologue: {
-        ...activeSave.prologue,
-        ...changes,
-        step: advance ? activeSave.prologue.step + 1 : activeSave.prologue.step,
-      },
+    const item = findOption(carriedItems, activeSave.prologue.itemId)
+    const inventory: InventoryItem[] = item
+      ? [{ id: item.id, name: item.name, quantity: 1 }]
+      : [{ id: 'traveler-clothes', name: 'Traveler’s Clothes', quantity: 1 }]
+    const game: GameplayState = {
+      day: 1,
+      time: 'Evening',
+      location: shelter,
+      energy: 72,
+      money: 0,
+      food: 3,
+      inventory,
+      party: [activeSave.name, activeSave.prologue.coworkerName],
+      explored: 0,
     }
-    updateSave(next)
+    updateSave({
+      ...activeSave,
+      world: { turn: 1, location: shelter },
+      prologue: { ...activeSave.prologue, complete: true },
+      game,
+    })
+  }
+
+  const advanceTime = (game: GameplayState): GameplayState => {
+    if (game.time === 'Morning') return { ...game, time: 'Afternoon' }
+    if (game.time === 'Afternoon') return { ...game, time: 'Evening' }
+    if (game.time === 'Evening') return { ...game, time: 'Night' }
+    return { ...game, time: 'Morning', day: game.day + 1 }
+  }
+
+  const rest = (sleep: boolean) => {
+    if (!activeSave?.game) return
+    const game = activeSave.game
+    if (sleep) {
+      const cost = game.party.length
+      updateSave({
+        ...activeSave,
+        game: { ...game, day: game.day + 1, time: 'Morning', energy: 100, food: Math.max(0, game.food - cost) },
+      })
+      return
+    }
+    updateSave({
+      ...activeSave,
+      game: { ...advanceTime(game), energy: Math.min(100, game.energy + 18) },
+    })
+  }
+
+  const explore = () => {
+    if (!activeSave?.game) return
+    const selected = selectExploreEvent(activeSave, settings.filterMode)
+    setEvent(selected.event)
+    setEventText(selected.text)
+  }
+
+  const applyEventChoice = (effect: 'energy' | 'food' | 'money' | 'item' | 'morale') => {
+    if (!activeSave?.game || !event) return
+    const game = { ...activeSave.game }
+    if (effect === 'energy') game.energy = Math.min(100, game.energy + 8)
+    if (effect === 'food') game.food += 2
+    if (effect === 'money') game.money += 8
+    if (effect === 'item') {
+      const existing = game.inventory.find((item) => item.id === event.id)
+      game.inventory = existing
+        ? game.inventory.map((item) => item.id === event.id ? { ...item, quantity: item.quantity + 1 } : item)
+        : [...game.inventory, { id: event.id, name: event.title + ' Cache', quantity: 1 }]
+    }
+    if (effect === 'morale') game.energy = Math.min(100, game.energy + 12)
+    game.energy = Math.max(0, game.energy - 6)
+    game.explored += 1
+    setEvent(null)
+    setEventText('')
+    updateSave({
+      ...activeSave,
+      game: advanceTime({ ...game }),
+    })
+  }
+
+  if (activeSave?.game) {
+    const game = activeSave.game
+    return (
+      <main className="game-layout">
+        <aside className="status-rail">
+          <div>
+            <p className="eyebrow">Day {game.day}</p>
+            <strong>{game.time}</strong>
+          </div>
+          <div className="status-location"><span>Location</span><strong>{game.location}</strong></div>
+          <div className="resource-list">
+            <div><span>Energy</span><strong>{game.energy}</strong></div>
+            <div><span>Food</span><strong>{game.food}</strong></div>
+            <div><span>Money</span><strong>{game.money}</strong></div>
+          </div>
+          <button type="button" className="rail-button" onClick={() => setChestOpen(true)}>Chest</button>
+          <button type="button" className="rail-button skill-button" disabled>Skill Tree</button>
+          <button type="button" className="rail-button" onClick={() => setActiveSave(null)}>Main Menu</button>
+        </aside>
+
+        <section className="game-world">
+          <div className="world-art" style={{ backgroundImage: `url('/assets/${game.explored % 3 === 0 ? 'ruins-dawn.svg' : game.explored % 3 === 1 ? 'road-at-night.svg' : 'city-rain.svg'}')` }} />
+          <div className="world-content">
+            <p className="eyebrow">Day {game.day} · {game.time}</p>
+            <h1>{game.location}</h1>
+            <p>
+              {game.party.length > 1
+                ? `${activeSave.name} and ${activeSave.prologue.coworkerName} have made a temporary shelter among the remains.`
+                : `${activeSave.name} has made a temporary shelter among the remains.`}
+            </p>
+            <div className="game-actions">
+              <button type="button" onClick={explore}>Explore</button>
+              <button type="button" onClick={() => rest(false)}>Rest</button>
+              {(game.time === 'Evening' || game.time === 'Night') && (
+                <button type="button" onClick={() => rest(true)}>Sleep · −{game.party.length} food</button>
+              )}
+            </div>
+            {game.food === 0 && <p className="warning-text">There is no food left for the party.</p>}
+          </div>
+        </section>
+
+        {chestOpen && (
+          <div className="overlay" onMouseDown={(item) => item.target === item.currentTarget && setChestOpen(false)}>
+            <section className="dialog inventory-dialog" role="dialog" aria-modal="true">
+              <button className="close-button" type="button" onClick={() => setChestOpen(false)}>×</button>
+              <p className="eyebrow">Chest</p>
+              <h2>Inventory</h2>
+              {game.inventory.length === 0 ? <p className="empty-state">The chest is empty.</p> : game.inventory.map((item) => (
+                <div className="inventory-row" key={item.id}><span>{item.name}</span><strong>×{item.quantity}</strong></div>
+              ))}
+              <h3>Party</h3>
+              {game.party.map((member) => <p className="party-member" key={member}>{member}</p>)}
+            </section>
+          </div>
+        )}
+
+        {event && (
+          <div className="overlay">
+            <section className="dialog event-dialog" role="dialog" aria-modal="true">
+              <p className="eyebrow">Explore · {event.location}</p>
+              <h2>{event.title}</h2>
+              <div className="event-art" style={{ backgroundImage: `url('/assets/${event.location === 'Countryside' || event.location === 'Wilds' ? 'greenhouse.svg' : event.location === 'Road' ? 'road-at-night.svg' : event.location === 'City' ? 'city-rain.svg' : 'ruins-dawn.svg'}')` }} />
+              <p className="story-copy">{eventText}</p>
+              <div className="event-choices">
+                {event.choices.map((choice) => (
+                  <button type="button" key={choice.label} onClick={() => applyEventChoice(choice.effect)}>{choice.label}</button>
+                ))}
+              </div>
+            </section>
+          </div>
+        )}
+      </main>
+    )
   }
 
   if (activeSave) {
@@ -119,26 +291,16 @@ function App() {
     const location = findOption(startingLocations, prologue.locationId)
     const item = findOption(carriedItems, prologue.itemId)
 
-    const chooseOption = (
-      field: 'backgroundId' | 'calamityId' | 'locationId' | 'itemId',
-      option: ChoiceOption,
-    ) => updatePrologue({ [field]: option.id }, true)
-
     const goBack = () => {
-      if (prologue.step > 0) updatePrologue({ step: prologue.step - 1 })
+      if (prologue.step > 0) advancePrologue({}, prologue.step - 1)
       else setActiveSave(null)
     }
 
-    const completeIdentity = (gender: Gender) => {
+    const completeIdentity = () => {
       const name = prologue.playerName.trim()
-      if (!name) return
-      const coworkerName = prologue.coworkerName || randomCoworkerName(gender)
-      updateSave({
-        ...activeSave,
-        name,
-        updatedAt: new Date().toISOString(),
-        prologue: { ...prologue, gender, coworkerName, step: 5 },
-      })
+      if (!name || !prologue.gender) return
+      const coworkerName = prologue.coworkerName || randomCoworkerName(prologue.gender)
+      updateSave({ ...activeSave, name, prologue: { ...prologue, coworkerName, step: 11 } })
     }
 
     return (
@@ -146,166 +308,126 @@ function App() {
         <header className="novel-header">
           <button className="text-button" type="button" onClick={goBack}>← {prologue.step === 0 ? 'Main menu' : 'Back'}</button>
           <span>POST HOSTIS</span>
-          <button className="text-button" type="button" onClick={() => {
-            updateSave({ ...activeSave, updatedAt: new Date().toISOString() })
-          }}>Save</button>
+          <button className="text-button" type="button" onClick={() => updateSave(activeSave)}>Save</button>
         </header>
-
-        <section className="novel-stage">
+        <section className="novel-stage" onClick={() => dialogueOpen && prologue.step < 2 && advancePrologue()}>
           {prologue.step === 0 && (
-            <div className="story-panel">
-              <p className="eyebrow">Four years ago</p>
-              <h1>Before the world ended</h1>
-              <p className="story-copy">
-                There was a morning when you left home believing the future was arranged in advance:
-                alarms, shifts, wages, and a place in the machinery of ordinary life. Even in your worst
-                moments, civilization remained so large that it felt permanent.
-              </p>
-              <p className="story-copy">
-                Remember what you did in that old world. The skill you chose will remain in your hands
-                now, when every familiar certainty has begun to rust.
-              </p>
-              <div className="choice-grid">
-                {prologue.backgroundOptions.map((option) => (
-                  <button key={option.id} type="button" className="choice-card" onClick={() => chooseOption('backgroundId', option)}>
-                    <strong>{option.name}</strong>
-                    <span>{option.description}</span>
-                    <small>Carry this past</small>
-                  </button>
-                ))}
+            <div className="dialogue-page" style={{ backgroundImage: "url('/assets/ruins-dawn.svg')" }}>
+              <p className="speaker-name">THE WORLD AFTER</p>
+              <div className="dialogue-box">
+                <p>For months, the signs were everywhere: empty shelves, quiet factories, soldiers in streets that had never needed soldiers.</p>
+                <button type="button">Continue</button>
               </div>
             </div>
           )}
 
           {prologue.step === 1 && (
-            <div className="story-panel">
-              <p className="eyebrow">The break</p>
-              <h1>The old world did not fall at once.</h1>
-              <p className="story-copy">
-                As a {background?.name.toLowerCase() ?? 'survivor'}, you saw the first signs in ways others missed.
-                Then every warning became a headline, every headline became a rumor, and every rumor became survival.
-              </p>
-              <p className="story-copy">
-                In the end, one wound tore deepest. Choose the catastrophe that defined the pace of everything afterward.
-              </p>
-              <div className="choice-grid">
-                {prologue.calamityOptions.map((option) => (
-                  <button key={option.id} type="button" className="choice-card" onClick={() => chooseOption('calamityId', option)}>
-                    <strong>{option.name}</strong>
-                    <span>{option.description}</span>
-                    <small>Define the downfall</small>
-                  </button>
-                ))}
+            <div className="dialogue-page" style={{ backgroundImage: "url('/assets/city-rain.svg')" }}>
+              <p className="speaker-name">THE WORLD AFTER</p>
+              <div className="dialogue-box">
+                <p>No one disaster ended civilization. It was the certainty that help was coming, then the silence that arrived when it did not.</p>
+                <button type="button" onClick={(story) => { story.stopPropagation(); advancePrologue() }}>Continue</button>
               </div>
             </div>
           )}
 
           {prologue.step === 2 && (
             <div className="story-panel">
-              <p className="eyebrow">The day everything changed</p>
-              <h1>When it came, where were you?</h1>
-              <p className="story-copy">
-                {calamity ? calamityNarratives[calamity.id] : 'The disaster spread beyond every wall and border.'}
-              </p>
-              <p className="story-copy">
-                The question is not only where you survived. It is what you could see, reach, and carry
-                when the modern world stopped answering.
-              </p>
+              <p className="eyebrow">Before everything broke</p>
+              <h1>What did you do before the streets went quiet?</h1>
+              <p className="story-copy">The life you had trained for did not survive. The skill did.</p>
               <div className="choice-grid">
-                {prologue.locationOptions.map((option) => (
-                  <button key={option.id} type="button" className="choice-card" onClick={() => chooseOption('locationId', option)}>
-                    <strong>{option.name}</strong>
-                    <span>{option.description}</span>
-                    <small>Begin here</small>
-                  </button>
+                {prologue.backgroundOptions.map((option) => (
+                  <button key={option.id} type="button" className="choice-card" onClick={() => advancePrologue({ backgroundId: option.id })}><strong>{option.name}</strong><span>{option.description}</span><small>Carry this past</small></button>
                 ))}
               </div>
             </div>
           )}
 
           {prologue.step === 3 && (
-            <div className="story-panel">
-              <p className="eyebrow">The beginning of survival</p>
-              <h1>One thing came with you.</h1>
-              <p className="story-copy">
-                {location ? locationNarratives[location.id] : 'You stood in the ruins and listened to the last sounds of the old world.'}
-              </p>
-              <p className="story-copy">
-                In the chaos, you could carry only what you could keep hold of. Choose the object
-                that remained between you and the uncertain road ahead.
-              </p>
-              <div className="choice-grid">
-                {prologue.itemOptions.map((option) => (
-                  <button key={option.id} type="button" className="choice-card" onClick={() => chooseOption('itemId', option)}>
-                    <strong>{option.name}</strong>
-                    <span>{option.description}</span>
-                    <small>Carry this item</small>
-                  </button>
-                ))}
-              </div>
+            <div className="dialogue-page" style={{ backgroundImage: "url('/assets/road-at-night.svg')" }}>
+              <p className="speaker-name">{background?.name ?? 'YOU'}</p>
+              <div className="dialogue-box"><p>In hindsight, the first sign was not the worst sign. It was only the point at which the old rules stopped holding.</p><button type="button" onClick={(story) => { story.stopPropagation(); advancePrologue() }}>Continue</button></div>
             </div>
           )}
 
           {prologue.step === 4 && (
-            <div className="identity-panel">
-              <p className="eyebrow">A voice in the ruins</p>
-              <h1>Someone still knows your name.</h1>
-              <p className="story-copy">
-                After the {calamity?.name.toLowerCase() ?? 'collapse'}, you kept moving from
-                {location ? ` ${location.name.toLowerCase()}` : ' place to place'} with
-                {item ? ` the ${item.name.toLowerCase()}` : ' only what you could carry'}.
-                {item ? ` ${itemNarratives[item.id] ?? ''}` : ''}
-              </p>
-              <p className="story-copy">
-                Then a voice calls through the dust. It belongs to a coworker you knew imperfectly,
-                but the familiarity is enough to stop you. The voice is too weak to climb, and you
-                understand that the person trapped below needs your help immediately.
-              </p>
-              <label className="name-field">
-                <span>What is your name?</span>
-                <input
-                  value={prologue.playerName}
-                  maxLength={24}
-                  placeholder="Enter a name"
-                  onChange={(event) => updatePrologue({ playerName: event.target.value })}
-                />
-              </label>
-              <div className="gender-grid">
-                <button type="button" className={prologue.gender === 'male' ? 'selected' : ''} onClick={() => updateSave({ ...activeSave, prologue: { ...prologue, gender: 'male' } })}>Male</button>
-                <button type="button" className={prologue.gender === 'female' ? 'selected' : ''} onClick={() => updateSave({ ...activeSave, prologue: { ...prologue, gender: 'female' } })}>Female</button>
+            <div className="story-panel">
+              <p className="eyebrow">The last great disaster</p>
+              <h1>What became the deepest wound?</h1>
+              <p className="story-copy">You lived through many failures. One of them changed the shape of every day afterward.</p>
+              <div className="choice-grid">{prologue.calamityOptions.map((option) => <button key={option.id} type="button" className="choice-card" onClick={() => advancePrologue({ calamityId: option.id })}><strong>{option.name}</strong><span>{option.description}</span><small>Define the collapse</small></button>)}</div>
+            </div>
+          )}
+
+          {prologue.step === 5 && (
+            <div className="dialogue-page" style={{ backgroundImage: "url('/assets/city-rain.svg')" }}>
+              <p className="speaker-name">{calamity?.name ?? 'THE CALAMITY'}</p>
+              <div className="dialogue-box"><p>{calamity ? calamityNarratives[calamity.id] : 'The failure spread beyond every wall and border.'}</p><button type="button" onClick={(story) => { story.stopPropagation(); advancePrologue() }}>Continue</button></div>
+            </div>
+          )}
+
+          {prologue.step === 6 && (
+            <div className="story-panel">
+              <p className="eyebrow">The moment it became real</p>
+              <h1>Where were you when everything broke loose?</h1>
+              <p className="story-copy">This place gave you the first danger, and the first chance to survive.</p>
+              <div className="choice-grid">{prologue.locationOptions.map((option) => <button key={option.id} type="button" className="choice-card" onClick={() => advancePrologue({ locationId: option.id })}><strong>{option.name}</strong><span>{option.description}</span><small>Begin here</small></button>)}</div>
+            </div>
+          )}
+
+          {prologue.step === 7 && (
+            <div className="dialogue-page" style={{ backgroundImage: "url('/assets/shelter-fire.svg')" }}>
+              <p className="speaker-name">{location?.name ?? 'THE RUINS'}</p>
+              <div className="dialogue-box"><p>{location ? locationNarratives[location.id] : 'You stood in the ruins and listened to the last sounds of the old world.'}</p><button type="button" onClick={(story) => { story.stopPropagation(); advancePrologue() }}>Continue</button></div>
+            </div>
+          )}
+
+          {prologue.step === 8 && (
+            <div className="story-panel">
+              <p className="eyebrow">One useful thing</p>
+              <h1>What did you manage to keep with you?</h1>
+              <p className="story-copy">When everything became uncertain, this was the object that made the next step possible.</p>
+              <div className="choice-grid">{prologue.itemOptions.map((option) => <button key={option.id} type="button" className="choice-card" onClick={() => advancePrologue({ itemId: option.id })}><strong>{option.name}</strong><span>{option.description}</span><small>Carry this item</small></button>)}</div>
+            </div>
+          )}
+
+          {prologue.step === 9 && (
+            <div className="dialogue-page" style={{ backgroundImage: "url('/assets/ruins-dawn.svg')" }}>
+              <p className="speaker-name">ONE OBJECT · ONE LIFE</p>
+              <div className="dialogue-box"><p>{item ? itemNarratives[item.id] : 'You keep moving, carrying whatever remains.'}</p><button type="button" onClick={(story) => { story.stopPropagation(); advancePrologue() }}>Continue</button></div>
+            </div>
+          )}
+
+          {prologue.step === 10 && (
+            <div className="dialogue-page identity-dialogue" style={{ backgroundImage: "url('/assets/ruins-dawn.svg')" }}>
+              <p className="speaker-name">A FAMILIAR VOICE</p>
+              <div className="dialogue-box identity-box">
+                <p>Someone is calling through the dust. Your coworker is trapped beneath debris. Before you approach, the voice asks for a name.</p>
+                <label className="name-field"><span>Your name</span><input value={prologue.playerName} maxLength={24} placeholder="Enter a name" onChange={(story) => advancePrologue({ playerName: story.target.value }, prologue.step)} /></label>
+                <div className="gender-grid"><button type="button" className={prologue.gender === 'male' ? 'selected' : ''} onClick={() => advancePrologue({ gender: 'male' }, prologue.step)}>Male</button><button type="button" className={prologue.gender === 'female' ? 'selected' : ''} onClick={() => advancePrologue({ gender: 'female' }, prologue.step)}>Female</button></div>
+                <button type="button" disabled={!prologue.playerName.trim() || !prologue.gender} onClick={(story) => { story.stopPropagation(); completeIdentity() }}>Approach</button>
               </div>
-              <button
-                type="button"
-                className="primary-continue"
-                disabled={!prologue.playerName.trim() || !prologue.gender}
-                onClick={() => completeIdentity(prologue.gender as Gender)}
-              >Continue</button>
             </div>
           )}
 
-          {prologue.step === 5 && !prologue.complete && (
-            <div className="identity-panel rescue-panel">
-              <p className="eyebrow">The first stranger is not a stranger</p>
-              <h1>{prologue.coworkerName}</h1>
-              <p className="speaker">{prologue.coworkerName}</p>
-              <p className="story-copy">
-                “{prologue.playerName}... is that you?” The voice reaches you from beneath the wreckage,
-                thin but unmistakably your coworker’s. You remember their desk, a few unfinished conversations,
-                and the face you could never place during meetings.
-              </p>
-              <p className="story-copy">
-                {getRescueNarrative(prologue.locationId, prologue.calamityId, prologue.itemId, prologue.backgroundId)}
-              </p>
-              <button type="button" className="primary-continue" onClick={() => updatePrologue({ complete: true })}>Lift the debris</button>
+          {prologue.step === 11 && (
+            <div className="dialogue-page" style={{ backgroundImage: "url('/assets/shelter-fire.svg')" }}>
+              <p className="speaker-name">{prologue.coworkerName}</p>
+              <div className="dialogue-box"><p>“{prologue.playerName}... is that you?” The words arrive weakly through the dust. {getRescueNarrative(prologue.locationId, prologue.calamityId, prologue.itemId, prologue.backgroundId)}</p><button type="button" onClick={(story) => { story.stopPropagation(); advancePrologue() }}>Lift the debris</button></div>
             </div>
           )}
 
-          {prologue.complete && (
-            <div className="prologue-complete">
-              <p className="eyebrow">Prologue complete</p>
-              <h1>The game begins</h1>
-              <p>{prologue.playerName} and {prologue.coworkerName} begin the next chapter together.</p>
-              <button type="button" onClick={() => setActiveSave(null)}>Return to menu</button>
+          {prologue.step === 12 && (
+            <div className="story-panel">
+              <p className="eyebrow">Before nightfall</p>
+              <h1>Neither of you can stay here.</h1>
+              <p className="story-copy">Your coworker is free, but the place is no shelter. Choose where you will spend the first night.</p>
+              <div className="choice-grid">
+                <button type="button" className="choice-card" onClick={() => startGameplay('Reinforced Apartments')}><strong>Secure a nearby building</strong><span>Risk the stairs, but gain walls, a roof, and a defensible floor.</span><small>Start sheltered</small></button>
+                <button type="button" className="choice-card" onClick={() => startGameplay('Roadside Camp')}><strong>Make camp by the road</strong><span>Build a small fire and stay ready to move at first light.</span><small>Start mobile</small></button>
+                <button type="button" className="choice-card" onClick={() => startGameplay('River Settlement')}><strong>Follow the survivors to the river</strong><span>Seek numbers and trade, but enter a place with its own rules.</span><small>Start with company</small></button>
+              </div>
             </div>
           )}
         </section>
@@ -315,13 +437,12 @@ function App() {
 
   return (
     <main className="menu-shell">
-      <div className="ruin-silhouette" aria-hidden="true" />
+      <div className="menu-art" style={{ backgroundImage: "url('/assets/ruins-dawn.svg')" }} />
       <section className="menu-card" aria-label="Post Hostis main menu">
         <p className="eyebrow">A single-player survival chronicle</p>
         <h1>POST <span>HOSTIS</span></h1>
         <p className="subtitle">The modern world ended. Survival began.</p>
-
-        <nav className="menu-actions" aria-label="Game actions">
+        <nav className="menu-actions">
           <button className="primary" type="button" onClick={createGame}>New Game</button>
           <button type="button" onClick={continueGame} disabled={saves.length === 0}>Continue</button>
           <button type="button" onClick={() => setPanel('load')} disabled={saves.length === 0}>Load Game</button>
@@ -329,76 +450,7 @@ function App() {
           <button type="button" onClick={() => setPanel('attributions')}>Attributions</button>
         </nav>
       </section>
-
-      {panel && (
-        <div className="overlay" role="presentation" onMouseDown={(event) => {
-          if (event.target === event.currentTarget) setPanel(null)
-        }}>
-          <section className="dialog" role="dialog" aria-modal="true">
-            <button className="close-button" type="button" aria-label="Close" onClick={() => setPanel(null)}>×</button>
-
-            {panel === 'settings' && (
-              <>
-                <p className="eyebrow">System</p>
-                <h2>Settings</h2>
-                <label className="setting-row">
-                  <span><strong>Fullscreen</strong><small>Use the entire display</small></span>
-                  <input type="checkbox" checked={settings.fullscreen} onChange={(event) => setSettings({ ...settings, fullscreen: event.target.checked })} />
-                </label>
-                <label className="setting-row">
-                  <span><strong>Sound</strong><small>Music and effects</small></span>
-                  <input type="checkbox" checked={settings.sound} onChange={(event) => setSettings({ ...settings, sound: event.target.checked })} />
-                </label>
-                <fieldset className="filter-setting">
-                  <legend>Content filter</legend>
-                  <label><input type="radio" name="filter" checked={settings.filterMode === 'pg'} onChange={() => setSettings({ ...settings, filterMode: 'pg' })} /> PG</label>
-                  <label><input type="radio" name="filter" checked={settings.filterMode === 'immersive'} onChange={() => setSettings({ ...settings, filterMode: 'immersive' })} /> Immersive</label>
-                </fieldset>
-              </>
-            )}
-
-            {panel === 'load' && (
-              <>
-                <p className="eyebrow">Session saves</p>
-                <h2>Load Game</h2>
-                <div className="save-list">
-                  {saves.map((save) => (
-                    <article className="save-row" key={save.id}>
-                      <button type="button" onClick={() => setActiveSave(ensurePrologue(save))}>
-                        <strong>{save.name}</strong>
-                        <small>{save.world.location} · Turn {save.world.turn}</small>
-                        <small>{new Date(save.updatedAt).toLocaleString()}</small>
-                      </button>
-                      <button className="delete-button" type="button" aria-label={`Delete ${save.name}`} onClick={() => removeSave(save.id)}>Delete</button>
-                    </article>
-                  ))}
-                </div>
-              </>
-            )}
-
-            {panel === 'attributions' && (
-              <>
-                <p className="eyebrow">Licenses & creators</p>
-                <h2>Attributions</h2>
-                {attributions.length === 0 ? (
-                  <p className="empty-state">No third-party assets are bundled yet. Add licensed assets to the registry before release.</p>
-                ) : (
-                  <div className="attribution-list">
-                    {attributions.map((item) => (
-                      <article key={`${item.title}-${item.creator}`}>
-                        <h3>{item.title}</h3>
-                        <p>By {item.creator}</p>
-                        <p><a href={item.source} target="_blank" rel="noreferrer">Source</a> · {item.license}</p>
-                        <small>{item.modifications}</small>
-                      </article>
-                    ))}
-                  </div>
-                )}
-              </>
-            )}
-          </section>
-        </div>
-      )}
+      {panel && <div className="overlay" onMouseDown={(item) => item.target === item.currentTarget && setPanel(null)}><section className="dialog" role="dialog" aria-modal="true"><button className="close-button" type="button" onClick={() => setPanel(null)}>×</button>{panel === 'settings' && <><p className="eyebrow">System</p><h2>Settings</h2><label className="setting-row"><span><strong>Fullscreen</strong><small>Use the entire display</small></span><input type="checkbox" checked={settings.fullscreen} onChange={(item) => setSettings({ ...settings, fullscreen: item.target.checked })}/></label><label className="setting-row"><span><strong>Sound</strong><small>Procedural ambient music</small></span><input type="checkbox" checked={settings.sound} onChange={(item) => setSettings({ ...settings, sound: item.target.checked })}/></label><fieldset className="filter-setting"><legend>Content filter</legend><label><input type="radio" name="filter" checked={settings.filterMode === 'pg'} onChange={() => setSettings({ ...settings, filterMode: 'pg' })}/> PG</label><label><input type="radio" name="filter" checked={settings.filterMode === 'immersive'} onChange={() => setSettings({ ...settings, filterMode: 'immersive' })}/> Immersive</label></fieldset></>}{panel === 'load' && <><p className="eyebrow">Session saves</p><h2>Load Game</h2><div className="save-list">{saves.map((save) => <article className="save-row" key={save.id}><button type="button" onClick={() => setActiveSave(ensurePrologue(save))}><strong>{save.name}</strong><small>{save.world.location}</small><small>{new Date(save.updatedAt).toLocaleString()}</small></button><button className="delete-button" type="button" onClick={() => { deleteSave(save.id); refreshSaves() }}>Delete</button></article>)}</div></>}{panel === 'attributions' && <><p className="eyebrow">Licenses & creators</p><h2>Attributions</h2><div className="attribution-list">{attributions.map((item) => <article key={item.title}><h3>{item.title}</h3><p>By {item.creator}</p><p><a href={item.source} target="_blank" rel="noreferrer">Source</a> · {item.license}</p><small>{item.modifications}</small></article>)}</div></>}</section></div>}
     </main>
   )
 }
@@ -494,5 +546,3 @@ function getRescueNarrative(locationId: string | null, calamityId: string | null
   }
   return `${locationText[locationId ?? ''] ?? 'A damaged structure has trapped someone beneath the wreckage.'} ${calamityText[calamityId ?? ''] ?? 'The world has gone quiet around the rescue.'} ${itemText[itemId ?? ''] ?? 'You use what remains in your hands.'} ${backgroundText[backgroundId ?? ''] ?? 'Experience and instinct guide the first difficult decision.'}`
 }
-
-export default App
