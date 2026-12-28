@@ -350,3 +350,179 @@ button {
     border-right-color: var(--border);
   }
 }
+
+.novel-shell {
+  min-height: 100svh;
+  background:
+    linear-gradient(90deg, rgba(5, 7, 6, .92), rgba(5, 7, 6, .48) 55%, rgba(5, 7, 6, .86)),
+    radial-gradient(circle at 72% 25%, rgba(176, 146, 91, .16), transparent 28rem),
+    #111411;
+}
+
+.novel-header {
+  height: 68px;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: 0 clamp(16px, 4vw, 48px);
+  color: #aaa996;
+  border-bottom: 1px solid rgba(180, 177, 155, .12);
+  letter-spacing: .16em;
+  font-size: .72rem;
+}
+
+.novel-header .text-button:last-child { justify-self: end; }
+.novel-header .text-button { color: #bbbba9; letter-spacing: .08em; }
+
+.novel-stage {
+  min-height: calc(100svh - 68px);
+  display: grid;
+  place-items: center;
+  padding: clamp(24px, 5vw, 72px);
+}
+
+.story-panel,
+.identity-panel {
+  width: min(980px, 100%);
+}
+
+.story-panel h1,
+.identity-panel h1,
+.prologue-complete h1 {
+  max-width: 800px;
+  margin: 0 0 18px;
+  color: #f0eddf;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(2.4rem, 6vw, 5.2rem);
+  line-height: .98;
+  letter-spacing: -.035em;
+}
+
+.story-copy {
+  max-width: 680px;
+  margin: 0 0 28px;
+  color: #bdc0b4;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(1rem, 2vw, 1.25rem);
+  line-height: 1.75;
+}
+
+.choice-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.choice-card {
+  min-height: 190px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  padding: 22px;
+  color: #deded2;
+  border: 1px solid #40443b;
+  border-radius: 2px;
+  background: rgba(28, 32, 28, .94);
+  cursor: pointer;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, .12);
+  transition: transform .18s, border-color .18s, background .18s;
+}
+
+.choice-card:hover {
+  transform: translateY(-4px);
+  border-color: #a09b78;
+  background: #30362f;
+}
+
+.choice-card strong {
+  margin-bottom: 14px;
+  color: #f0eddf;
+  font-family: Georgia, serif;
+  font-size: 1.32rem;
+}
+
+.choice-card span {
+  color: #adb1a5;
+  line-height: 1.45;
+}
+
+.choice-card small {
+  margin-top: auto;
+  color: #b59a60;
+  font-weight: 800;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.identity-panel {
+  width: min(760px, 100%);
+}
+
+.name-field {
+  display: grid;
+  gap: 8px;
+  max-width: 460px;
+  margin: 28px 0 22px;
+  color: #dbdacd;
+  font-weight: 700;
+}
+
+.name-field input {
+  height: 54px;
+  border: 1px solid #4b5045;
+  border-radius: 2px;
+  padding: 0 15px;
+  color: #efede1;
+  background: #1b1e1a;
+  font-size: 1.05rem;
+}
+
+.identity-question { color: #d4d4c7; }
+.gender-grid {
+  display: flex;
+  gap: 8px;
+  margin: 12px 0 24px;
+}
+
+.gender-grid button,
+.primary-continue {
+  min-height: 48px;
+  border: 1px solid #4a4e43;
+  border-radius: 2px;
+  padding: 0 24px;
+  color: #deded2;
+  background: #242821;
+  cursor: pointer;
+}
+
+.gender-grid button.selected,
+.primary-continue:not(:disabled) { border-color: #b16a50; background: #823e2d; }
+.primary-continue:disabled { opacity: .38; cursor: not-allowed; }
+
+.rescue-panel { max-width: 760px; }
+.rescue-panel h1 { margin-bottom: 4px; }
+.rescue-panel .speaker { color: #b9a36e; font-weight: 800; text-transform: uppercase; letter-spacing: .12em; }
+
+.prologue-complete {
+  width: min(760px, 100%);
+  color: #bec1b5;
+}
+
+.prologue-complete button {
+  margin-top: 20px;
+  min-height: 48px;
+  border: 1px solid #555949;
+  padding: 0 18px;
+  color: #e1dfd3;
+  background: #252921;
+  cursor: pointer;
+}
+
+@media (max-width: 760px) {
+  .novel-header { height: 58px; }
+  .novel-stage { min-height: calc(100svh - 58px); align-items: start; }
+  .choice-grid { grid-template-columns: 1fr; }
+  .choice-card { min-height: 140px; }
+  .story-panel h1, .identity-panel h1 { font-size: clamp(2.2rem, 12vw, 4rem); }
+}
