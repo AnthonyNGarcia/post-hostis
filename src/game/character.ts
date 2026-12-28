@@ -67,7 +67,7 @@ export function createPlayerProgress(backgroundId: string | null, _inventory: In
     attributes[key as AttributeName] += value ?? 0
   })
   const maxHealth = 70 + attributes.endurance * 10
-  const maxEnergy = 70 + attributes.endurance * 8
+  const maxEnergy = 50 + attributes.endurance * 5
   return derivePlayerStats({
     level: 1,
     xp: 0,
@@ -79,6 +79,8 @@ export function createPlayerProgress(backgroundId: string | null, _inventory: In
     carryCapacity: 18 + attributes.strength * 4,
     traitId: trait?.id ?? null,
     traitName: trait?.name ?? null,
+    skillPoints: 1,
+    unlockedSkills: [],
   }, _inventory)
 }
 
@@ -101,12 +103,14 @@ export function addExperience(player: PlayerProgress, baseXp: number, intelligen
   let xp = player.xp + Math.round(baseXp * multiplier)
   let level = player.level
   let xpToNext = player.xpToNext
+  let skillPoints = player.skillPoints ?? 1
   while (xp >= xpToNext) {
     xp -= xpToNext
     level += 1
+    skillPoints += 1
     xpToNext = Math.round(xpToNext * 1.28)
   }
-  return { ...player, xp, xpToNext, level }
+  return { ...player, xp, xpToNext, level, skillPoints, unlockedSkills: player.unlockedSkills ?? [] }
 }
 
 export function restEnergy(player: PlayerProgress, base = 22) {
@@ -122,12 +126,14 @@ export function formatBonuses(item: InventoryItem) {
 export function derivePlayerStats(player: PlayerProgress, inventory: InventoryItem[]): PlayerProgress {
   const attributes = effectiveAttributes(player, inventory)
   const maxHealth = 70 + attributes.endurance * 10
-  const maxEnergy = 70 + attributes.endurance * 8
+  const maxEnergy = 50 + attributes.endurance * 5
   return {
     ...player,
     maxHealth,
     health: Math.max(0, Math.min(player.health, maxHealth)),
     maxEnergy,
     carryCapacity: 18 + attributes.strength * 4,
+    skillPoints: player.skillPoints ?? 1,
+    unlockedSkills: player.unlockedSkills ?? [],
   }
 }

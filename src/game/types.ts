@@ -3,6 +3,9 @@ export type Gender = 'male' | 'female'
 export type AttributeName = 'charisma' | 'intelligence' | 'strength' | 'endurance' | 'perception'
 export type Attributes = Record<AttributeName, number>
 export type ItemRarity = 'common' | 'useful' | 'rare' | 'exceptional'
+export type CompanionTask = 'idle' | 'forage' | 'firewood' | 'salvage' | 'guard' | 'scout' | 'hunt' | 'garden' | 'tend-water' | 'craft' | 'train'
+export type ShelterType = 'apartments' | 'road-camp' | 'river-settlement' | 'friend-house'
+export type TimeOfDay = 'Morning' | 'Afternoon' | 'Evening' | 'Night'
 
 export interface GameSettings {
   fullscreen: boolean
@@ -29,6 +32,9 @@ export interface PrologueState {
   playerName: string
   gender: Gender | null
   coworkerName: string
+  acquaintanceRelationId: string
+  acquaintanceRelation: string
+  acquaintanceHistory: string
   complete: boolean
   shelterId?: string
   shelterName?: string
@@ -48,6 +54,44 @@ export interface InventoryItem {
   equipped?: boolean
 }
 
+export interface Companion {
+  id: string
+  name: string
+  relationship: string
+  description: string
+  backgroundId: string | null
+  attributes: Attributes
+  maxHealth: number
+  health: number
+  maxEnergy: number
+  energy: number
+  trust: number
+  morale: number
+  inventory: InventoryItem[]
+  inParty: boolean
+  task: CompanionTask
+  traitId: string | null
+  skills: string[]
+}
+
+export interface ShelterState {
+  id: string
+  name: string
+  type: ShelterType
+  description: string
+  security: number
+  comfort: number
+  water: number
+  food: number
+  population: number
+  standing: number
+  contributionDue: boolean
+  residents: string[]
+  rules: string[]
+  upgrades: string[]
+  lastDailyReport?: string
+}
+
 export interface PlayerProgress {
   level: number
   xp: number
@@ -59,20 +103,26 @@ export interface PlayerProgress {
   carryCapacity: number
   traitId: string | null
   traitName: string | null
+  skillPoints: number
+  unlockedSkills: string[]
 }
 
 export interface GameplayState {
   day: number
-  time: 'Morning' | 'Afternoon' | 'Evening' | 'Night'
+  time: TimeOfDay
   location: string
   energy: number
   money: number
   food: number
   inventory: InventoryItem[]
-  party: string[]
+  party?: string[]
+  companions: Companion[]
+  shelter: ShelterState
   explored: number
+  chainDepth: number
   seenEventIds?: string[]
   player?: PlayerProgress
+  craftedRecipeIds: string[]
 }
 
 export interface GameSave {

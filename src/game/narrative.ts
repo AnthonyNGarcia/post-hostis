@@ -55,14 +55,14 @@ export function backgroundReflection(backgroundId: string | null): string {
 
 export function rescueNarrative(locationId: string | null, calamityId: string | null, itemId: string | null, backgroundId: string | null): string[] {
   const location: Record<string, string> = {
-    'grocery-store': 'A loaded shelf has tipped across the aisle. Your coworker lies under it with only a narrow pocket of air and a hand you can see moving.',
-    'on-the-road': 'A support pole has fallen across a wrecked car. Your coworker is pinned between the seat and a wall of broken glass, alive because the vehicle absorbed most of the blow.',
-    home: 'A ceiling beam has collapsed through the entrance. Your coworker is caught below it, protected by the last piece of furniture still standing.',
-    work: 'The office stairwell gave way. Below the broken partition you recognize the same coworker who once stood in the coffee line and rarely spoke to you.',
-    'friend-house': 'A section of the back wall has collapsed inward. Your coworker is trapped beneath loose timbers, only a few feet from the room where everyone used to be safe.',
-    nightclub: 'A stage frame has fallen into the club floor. Your coworker is beneath a speaker and twisted rigging while the emergency lights pulse like a dying song.',
-    hotel: 'The corridor ceiling has buckled after the building shifted. Through dust and insulation, your coworker calls from beside the room they never had time to enter.',
-    hiking: 'A small landslide has driven stone and broken branches across the trail. Your coworker is pinned below the edge, and both of you can hear the slope decide whether to move again.',
+    'grocery-store': 'A loaded shelf has tipped across the aisle. The familiar person lies under it with only a narrow pocket of air and a hand you can see moving.',
+    'on-the-road': 'A support pole has fallen across a wrecked car. The person is pinned between the seat and a wall of broken glass, alive because the vehicle absorbed most of the blow.',
+    home: 'A ceiling beam has collapsed through the entrance. The familiar person is caught below it, protected by the last piece of furniture still standing.',
+    work: 'The office stairwell gave way. Below the broken partition you recognize the voice, although the relationship you shared existed mostly in passing.',
+    'friend-house': 'A section of the back wall has collapsed inward. Someone you know is trapped beneath loose timbers, only a few feet from the room where everyone used to be safe.',
+    nightclub: 'A stage frame has fallen into the club floor. The familiar person is beneath a speaker and twisted rigging while the emergency lights pulse like a dying song.',
+    hotel: 'The corridor ceiling has buckled after the building shifted. Through dust and insulation, the voice calls from beside the room they never had time to enter.',
+    hiking: 'A small landslide has driven stone and broken branches across the trail. The person is pinned below the edge, and both of you can hear the slope decide whether to move again.',
   }
   const calamity: Record<string, string> = {
     'nuclear-fallout': 'The dust tastes metallic. Every minute beneath it feels borrowed, and you cannot be sure how long the air outside will remain safe.',
@@ -83,7 +83,7 @@ export function rescueNarrative(locationId: string | null, calamityId: string | 
     'bottle-opener': 'The opener is almost useless, but its hard edge helps wedge one stubborn piece of plastic away from the trapped person’s sleeve. Even an absurd object earns its place.',
     pistol: 'The pistol stays out of the rescue. Its weight at your side is only a reminder that noise, speed, and desperation can kill everyone in the room.',
     watch: 'The watch gives the rescue a rhythm: lift, breathe, wait, check for movement. You refuse the panic of being hurried by a world that no longer measures time for you.',
-    jacket: 'The jacket becomes padding between bone and debris, then a sling as your coworker begins to move.',
+    jacket: 'The jacket becomes padding between bone and debris, then a sling as the trapped person begins to move.',
     book: 'The book shields the trapped person’s face from dust. For once, pages perform a practical service before knowledge.',
     'heirloom-necklace': 'The necklace catches a narrow shaft of light as you lean down. You tuck it away and remember that some things survive only because a living person chooses to carry them.',
   }
@@ -91,7 +91,7 @@ export function rescueNarrative(locationId: string | null, calamityId: string | 
     farmer: 'Your eye for load, soil, and unstable ground tells you where a shift will happen before it does.',
     programmer: 'You follow the failure like a system: source, dependency, safe state, then the smallest repair that changes the result.',
     handyman: 'The structure makes sense in your hands. You find the pressure point, brace it, and lift only after the wrong load stops moving.',
-    politician: 'You keep your coworker talking, calm, and ready. Clear words turn a rescue into a task rather than a panic.',
+    politician: 'You keep the trapped person talking, calm, and ready. Clear words turn a rescue into a task rather than a panic.',
     teacher: 'You explain each movement before asking for it, turning fear into one small action at a time.',
     administrator: 'You order the rescue: air first, escape route second, weight third. The sequence keeps panic from taking another victim.',
     'police-officer': 'You check for threat, egress, and whether the voice under the wreckage is alone. The building is not the only danger in the old world.',
@@ -163,3 +163,31 @@ export const restStories = [
     ],
   },
 ]
+
+export function prologueEscalation(locationId: string | null, calamityId: string | null): string[] {
+  const aiSpecific = calamityId === 'ai-takeover'
+    ? 'The city systems respond with a voice that is calm and wrong: evacuation routes close one by one, doors lock in the name of safety, and the last public screen identifies human movement as the problem.'
+    : 'Emergency channels begin contradicting one another. A route marked safe becomes a line of abandoned cars, then the route everyone else has begun to follow.'
+  const location = {
+    'grocery-store': 'At the grocery store, the price labels vanish beneath hands, broken glass, and arguments. Within an hour, people stop asking permission to take anything.',
+    'on-the-road': 'On the road, one stopped truck becomes ten, then a mile of engines cooling without drivers. A side road that looked empty becomes the only direction anyone still trusts.',
+    home: 'At home, neighbors knock first, pound second, and finally move through the street without caring whose house they leave behind.',
+    work: 'At work, the office alarms continue after the staff has scattered. Every department becomes a small camp, and every exit becomes a different rumor.',
+    'friend-house': 'At the friend’s house, familiar rooms become a command post. Maps cover the table, but the back door keeps opening for people carrying worse news.',
+    nightclub: 'Inside the nightclub, emergency lighting keeps the dance floor visible. The crowd surges toward each exit until the last song is replaced by the sound of glass and screaming.',
+    hotel: 'At the hotel, the lobby fills with travelers who do not know which direction is home. The desk clerk writes names in a notebook because the computer no longer answers.',
+    hiking: 'On the trail, distant emergency warnings are replaced by a line of smoke across the valley. You understand the collapse not from a broadcast, but from how many people stop coming back from town.',
+  }[locationId ?? ''] ?? 'The place where you stood becomes a place to leave. The old room, road, or crowd no longer protects anyone.'
+  return [
+    `${location} The first hour is movement without distance: rumors, alarms, and people trying to decide what is real before the next thing changes.`,
+    aiSpecific,
+    calamityId === 'nuclear-fallout'
+      ? 'Hours later, the sky has a color it did not have before. A dry wind carries dust over the road, and people who laughed at the first warning begin sealing windows with tape.'
+      : 'Hours later, sirens fail, a fire spreads across a roof, and someone with a weapon decides they do not have to wait for the old rules anymore. This is when panic stops being a moment and becomes the new condition.',
+    'You move with the nearest flow of people, then break away when it turns dangerous. At dusk you discover that a familiar voice has been calling from a damaged structure beside your route—weak, disoriented, and too close to the collapse to leave unheard.',
+  ]
+}
+
+export function relationshipLeadIn(relation: string, history: string, genderedName: string) {
+  return `${genderedName} is ${relation}. ${history} The sound of the voice is enough to place the shape of a shared past, even before you can see a face.`
+}

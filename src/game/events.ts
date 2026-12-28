@@ -13,6 +13,12 @@ export interface EventOutcome {
   health?: number
   xp?: number
   items?: string[]
+  recruit?: string
+  trust?: number
+  shelterSecurity?: number
+  shelterWater?: number
+  reputation?: number
+  skillPoints?: number
 }
 
 export interface EventChoice {
@@ -20,6 +26,9 @@ export interface EventChoice {
   label: string
   hint: string
   requirement?: { attribute: AttributeName; minimum: number }
+  requiredSkill?: string
+  requiredItem?: string
+  partyRequirement?: { attribute: AttributeName; minimum: number }
   exceptional?: boolean
   chance?: number
   outcome: EventOutcome
@@ -36,6 +45,12 @@ export interface ExploreEvent {
   pg: string
   immersive: string
   choices: EventChoice[]
+  minDepth?: number
+  maxDepth?: number
+  chain?: string
+  requiresCrafting?: string
+  settlement?: string
+  tension?: 1 | 2 | 3 | 4 | 5
 }
 
 export const eventArtPaths: Record<EventArt, string> = {
@@ -61,7 +76,7 @@ const choice = (
   label: string,
   hint: string,
   result: EventOutcome,
-  options: Partial<Pick<EventChoice, 'requirement' | 'exceptional' | 'chance' | 'failure'>> = {},
+  options: Partial<Pick<EventChoice, 'requirement' | 'requiredSkill' | 'requiredItem' | 'partyRequirement' | 'exceptional' | 'chance' | 'failure'>> = {},
 ): EventChoice => ({ id, label, hint, outcome: result, ...options })
 
 export const exploreEvents: ExploreEvent[] = [
@@ -267,8 +282,8 @@ export const exploreEvents: ExploreEvent[] = [
   },
   {
     id: 'teacher-children', title: 'The Lesson on the Wall', location: 'Ruined School', art: 'factory', kind: 'person', tags: ['teacher', 'missionary', 'home'],
-    pg: 'A chalkboard asks: “What is still true after everything?” A group of children has answered—fire is hot, water runs downhill, people can come back. Their teacher has no food left and asks if you can show them something useful.',
-    immersive: 'The chalkboard is the only clean surface in the room. One answer says, “People are still people,” then another child crossed it out. The teacher looks older than the building and asks you to teach without lying.',
+    pg: 'The ruined school is serving as a day shelter for six families living in nearby houses. A teacher, the only adult who can stay through daylight, has written a question on the chalkboard: “What is still true after everything?” The children are waiting for their parents to return from shifts at the water line, and there is only one shared meal left.',
+    immersive: 'Parents sleep in nearby homes and work the river schedule, leaving their children in the one building with a bell and a basement. The teacher has kept the room open for nine days, but the pantry is down to one meal and every child has begun asking when the river crew will return.',
     choices: [
       choice('lesson', 'Teach one practical skill', 'Intelligence or Teacher • Leave knowledge behind.', outcome('A Lesson That Stays', 'You teach clean water and safe signaling. The children repeat the lesson with comic seriousness.', 'They turn the lesson into a rhyme before you finish. Later, as you leave, the youngest adds: “And people help people.” No one crosses it out.', { xp: 26, food: -1, energy: -5 })),
       choice('food', 'Give them food', 'A direct mercy with a limited return.', outcome('The Smallest Meal', 'The class shares two ration bars and saves one piece for the teacher. You leave with chalk dust on your sleeves.', 'The teacher waits until the children are distracted, then asks whether the ration is clean. You tell the truth. They eat anyway.', { food: -2, xp: 20 })),
@@ -381,7 +396,7 @@ export const exploreEvents: ExploreEvent[] = [
     immersive: 'The camper has not slept in four days. His radio runs from a hand-built wind generator, and the code repeats in perfect intervals. The forest does sound different when the antenna turns.',
     choices: [
       choice('decode', 'Decode the signal with him', 'Intelligence 7 • Verify whether the pattern is real.', outcome('A Signal with a Sender', 'The message is a weather alert and the same six-dot sequence repeats across three frequencies.', 'The camper was not wrong. He was missing the last character, the one that identifies the source as an old emergency station still running on a falling battery.', { xp: 40, items: ['radio', 'batteries'] }), { requirement: { attribute: 'intelligence', minimum: 7 }, exceptional: true }),
-      choice('care', 'Convince him to sleep and eat', 'Charisma 5 • Protect a fragile witness.', outcome('The Signal Returns in the Morning', 'After sleep, he remembers the real location of a relay station and offers to guide you there.', 'His hands stop shaking when he eats. The pattern becomes less mystical and more dangerous: an autonomous system looking for replies.', { xp: 30, food: -1, energy: -4 }), { requirement: { attribute: 'charisma', minimum: 5 } }),
+      choice('care', 'Convince him to sleep and eat', 'Charisma 5 • Protect a fragile witness.', outcome('The Signal Returns in the Morning', 'After sleep, he remembers the real location of a relay station and offers to guide you there.', 'His hands stop shaking when he eats. The pattern becomes less mystical and more dangerous: an autonomous system looking for replies.', { xp:  30, food: -1, energy: -4 }), { requirement: { attribute: 'charisma', minimum: 5 } }),
       choice('record', 'Record the pattern and leave', 'Preserve information without taking on a new crisis.', outcome('Six Dots, Two Pauses', 'You carry the sequence in a pocket notebook and promise yourself to compare it later.', 'In the night, miles away, your own radio makes a soft click at the same interval.', { xp: 18, items: ['field-notebook'] })),
     ],
   },
@@ -525,16 +540,20 @@ export function outcomeText(result: EventOutcome, filter: FilterMode) {
   return filter === 'pg' ? result.pg : result.immersive
 }
 
-export function visibleChoices(event: ExploreEvent, attributes: Attributes) {
-  return event.choices.filter((eventChoice) => !eventChoice.exceptional || canUseChoice(eventChoice, attributes))
+export function visibleChoices(event: ExploreEvent, attributes: Attributes, unlockedSkills: string[] = [], itemIds: string[] = []) {
+  return event.choices.filter((eventChoice) => !eventChoice.exceptional || canUseChoice(eventChoice, attributes, unlockedSkills, itemIds))
 }
 
-export function canUseChoice(eventChoice: EventChoice, attributes: Attributes) {
-  return !eventChoice.requirement || attributes[eventChoice.requirement.attribute] >= eventChoice.requirement.minimum
+export function canUseChoice(eventChoice: EventChoice, attributes: Attributes, unlockedSkills: string[] = [], itemIds: string[] = []) {
+  const attribute = eventChoice.requirement ? attributes[eventChoice.requirement.attribute] >= eventChoice.requirement.minimum : true
+  const party = eventChoice.partyRequirement ? attributes[eventChoice.partyRequirement.attribute] >= eventChoice.partyRequirement.minimum : true
+  const skill = eventChoice.requiredSkill ? unlockedSkills.includes(eventChoice.requiredSkill) : true
+  const item = eventChoice.requiredItem ? itemIds.includes(eventChoice.requiredItem) : true
+  return attribute && party && skill && item
 }
 
-export function resolveChoice(eventChoice: EventChoice, attributes: Attributes) {
-  if (!canUseChoice(eventChoice, attributes)) return eventChoice.failure ?? eventChoice.outcome
+export function resolveChoice(eventChoice: EventChoice, attributes: Attributes, unlockedSkills: string[] = [], itemIds: string[] = []) {
+  if (!canUseChoice(eventChoice, attributes, unlockedSkills, itemIds)) return eventChoice.failure ?? eventChoice.outcome
   if (!eventChoice.chance || !eventChoice.failure) return eventChoice.outcome
   const requirement = eventChoice.requirement
   const value = requirement ? attributes[requirement.attribute] : 3
@@ -543,15 +562,35 @@ export function resolveChoice(eventChoice: EventChoice, attributes: Attributes) 
   return Math.random() <= successChance ? eventChoice.outcome : eventChoice.failure
 }
 
+export function choiceLockReason(eventChoice: EventChoice, attributes: Attributes, unlockedSkills: string[], itemIds: string[]) {
+  if (eventChoice.requirement && attributes[eventChoice.requirement.attribute] < eventChoice.requirement.minimum) return `Requires ${eventChoice.requirement.attribute} ${eventChoice.requirement.minimum}`
+  if (eventChoice.partyRequirement && attributes[eventChoice.partyRequirement.attribute] < eventChoice.partyRequirement.minimum) return `Requires group ${eventChoice.partyRequirement.attribute} ${eventChoice.partyRequirement.minimum}`
+  if (eventChoice.requiredSkill && !unlockedSkills.includes(eventChoice.requiredSkill)) return `Requires skill: ${eventChoice.requiredSkill.replaceAll('-', ' ')}`
+  if (eventChoice.requiredItem && !itemIds.includes(eventChoice.requiredItem)) return `Requires ${eventChoice.requiredItem.replaceAll('-', ' ')}`
+  return ''
+}
+
 export function selectExploreEvent(save: {
-  prologue: { backgroundId: string | null; calamityId: string | null; locationId: string | null; itemId: string | null }
-  game?: { seenEventIds?: string[] }
-}, _filter: FilterMode) {
-  const tags = [save.prologue.backgroundId, save.prologue.calamityId, save.prologue.locationId, save.prologue.itemId, 'all'].filter(Boolean) as string[]
+  prologue: { backgroundId: string | null; calamityId: string | null; locationId: string | null; itemId: string | null; shelterId?: string }
+  game?: { seenEventIds?: string[]; chainDepth?: number; craftedRecipeIds?: string[] }
+}, _filter: FilterMode, library: ExploreEvent[] = exploreEvents, depth = save.game?.chainDepth || 1) {
+  const tags = [save.prologue.backgroundId, save.prologue.calamityId, save.prologue.locationId, save.prologue.itemId, save.prologue.shelterId, 'all'].filter(Boolean) as string[]
   const seen = new Set(save.game?.seenEventIds ?? [])
-  const fresh = exploreEvents.filter((event) => !seen.has(event.id))
-  const source = fresh.length > 0 ? fresh : exploreEvents
-  const specific = source.filter((event) => event.tags.some((tag) => tags.includes(tag)))
-  const pool = specific.length > 0 && Math.random() < 0.72 ? specific : source
+  const crafted = new Set(save.game?.craftedRecipeIds ?? [])
+  const eligible = library.filter((event) => {
+    const minimum = event.minDepth ?? 1
+    const maximum = event.maxDepth ?? 5
+    const crafting = !event.requiresCrafting || crafted.has(event.requiresCrafting)
+    const settlement = !event.settlement || event.settlement === save.prologue.shelterId
+    return depth >= minimum && depth <= maximum && crafting && settlement
+  })
+  const fresh = eligible.filter((event) => !seen.has(event.id))
+  const source = fresh.length > 0 ? fresh : eligible.length > 0 ? eligible : library
+  const targetTier = depth >= 4 ? 4 : depth >= 2 ? 2 : 1
+  const tiered = source.filter((event) => (event.minDepth ?? 1) === targetTier)
+  const depthPool = tiered.length > 0 ? [...tiered, ...tiered, ...source.slice(0, Math.max(6, tiered.length / 2))] : source
+  const specific = depthPool.filter((event) => event.tags.some((tag) => tags.includes(tag)))
+  const weighted = depth >= 3 ? [...depthPool, ...specific, ...depthPool.filter((event) => (event.tension ?? 2) >= 4)] : depthPool
+  const pool = specific.length > 0 && Math.random() < 0.76 ? [...specific, ...specific, ...depthPool] : weighted
   return pool[Math.floor(Math.random() * pool.length)]
 }

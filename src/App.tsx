@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import './App.css'
+// Legacy starter retained for reference; the active entry point uses GameApp.tsx and GameApp.css.
+
 import { attributions } from './game/attributions'
 import {
   backgrounds,
@@ -37,6 +38,9 @@ function createPrologue(): PrologueState {
     playerName: '',
     gender: null,
     coworkerName: '',
+    acquaintanceRelationId: 'coworker',
+    acquaintanceRelation: 'a coworker',
+    acquaintanceHistory: 'A familiar workplace acquaintance.',
     complete: false,
   }
 }
@@ -95,12 +99,20 @@ export default function GameApp() {
   }
 
   const createGame = () => {
-    const save: GameSave = {
+    const save = {
       id: crypto.randomUUID(),
       name: 'Unnamed Survivor',
       updatedAt: new Date().toISOString(),
       world: { turn: 1, location: 'The Ruins' },
       prologue: createPrologue(),
+      companions: [],
+      chainDepth: 0,
+      craftedRecipeIds: [],
+      shelter: {
+        id: 'apartments', name: 'Reinforced Apartments', type: 'apartments', description: 'Legacy reference shelter.',
+        security: 0, comfort: 0, water: 0, food: 0, population: 2, standing: 0,
+        contributionDue: false, residents: [], rules: [], upgrades: [],
+      },
     }
     saveGame(save)
     refreshSaves()
@@ -146,6 +158,14 @@ export default function GameApp() {
       inventory,
       party: [activeSave.name, activeSave.prologue.coworkerName],
       explored: 0,
+      companions: [],
+      chainDepth: 0,
+      craftedRecipeIds: [],
+      shelter: {
+        id: 'apartments', name: shelter, type: 'apartments', description: 'Legacy reference shelter.',
+        security: 0, comfort: 0, water: 0, food: 0, population: 2, standing: 0,
+        contributionDue: false, residents: [], rules: [], upgrades: [],
+      },
     }
     updateSave({
       ...activeSave,
@@ -166,7 +186,7 @@ export default function GameApp() {
     if (!activeSave?.game) return
     const game = activeSave.game
     if (sleep) {
-      const cost = game.party.length
+      const cost = game.party?.length ?? 0
       updateSave({
         ...activeSave,
         game: { ...game, day: game.day + 1, time: 'Morning', energy: 100, food: Math.max(0, game.food - cost) },
@@ -235,7 +255,7 @@ export default function GameApp() {
             <p className="eyebrow">Day {game.day} · {game.time}</p>
             <h1>{game.location}</h1>
             <p>
-              {game.party.length > 1
+              {(game.party?.length ?? 0) > 1
                 ? `${activeSave.name} and ${activeSave.prologue.coworkerName} have made a temporary shelter among the remains.`
                 : `${activeSave.name} has made a temporary shelter among the remains.`}
             </p>
@@ -243,7 +263,7 @@ export default function GameApp() {
               <button type="button" onClick={explore}>Explore</button>
               <button type="button" onClick={() => rest(false)}>Rest</button>
               {(game.time === 'Evening' || game.time === 'Night') && (
-                <button type="button" onClick={() => rest(true)}>Sleep · −{game.party.length} food</button>
+                <button type="button" onClick={() => rest(true)}>Sleep · −{game.party?.length ?? 0} food</button>
               )}
             </div>
             {game.food === 0 && <p className="warning-text">There is no food left for the party.</p>}
@@ -260,7 +280,7 @@ export default function GameApp() {
                 <div className="inventory-row" key={item.id}><span>{item.name}</span><strong>×{item.quantity}</strong></div>
               ))}
               <h3>Party</h3>
-              {game.party.map((member) => <p className="party-member" key={member}>{member}</p>)}
+              {game.party?.map((member) => <p className="party-member" key={member}>{member}</p>)}
             </section>
           </div>
         )}

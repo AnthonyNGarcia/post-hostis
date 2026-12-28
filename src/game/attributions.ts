@@ -77,4 +77,25 @@ export const attributions: Attribution[] = [
     license: 'CC BY 4.0 — http://creativecommons.org/licenses/by/4.0/',
     modifications: 'Used unmodified and looped as the offline exploration soundtrack. Volume adjusted in-game.',
   },
+  {
+    title: 'Cryptic Sorrow',
+    creator: 'Kevin MacLeod / incompetech.com',
+    source: 'https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100276',
+    license: 'CC BY 4.0 — http://creativecommons.org/licenses/by/4.0/',
+    modifications: 'Used unmodified and looped as the offline shelter/rest soundtrack. Volume adjusted in-game.',
+  },
+  {
+    title: 'Darkest Child',
+    creator: 'Kevin MacLeod / incompetech.com',
+    source: 'https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100783',
+    license: 'CC BY 4.0 — http://creativecommons.org/licenses/by/4.0/',
+    modifications: 'Used unmodified and looped for high-tension exploration scenes. Volume adjusted in-game.',
+  },
+  {
+    title: 'Post Hostis interface sound effects',
+    creator: 'Post Hostis project',
+    source: 'Generated locally with the Web Audio API in src/game/audio.ts',
+    license: 'Original project audio',
+    modifications: 'Original click, event, danger, reward, craft, rest, sleep, and error effects.',
+  },
 ]

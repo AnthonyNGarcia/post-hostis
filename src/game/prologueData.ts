@@ -26,7 +26,7 @@ export const calamities: ChoiceOption[] = [
   { id: 'pestilence', name: 'Pestilence', description: 'Blight and disease annihilated crops, livestock, and local food reserves.' },
   { id: 'pandemic', name: 'Pandemic', description: 'An infectious disease swept through cities faster than governments could respond.' },
   { id: 'solar-flare', name: 'Solar Flare', description: 'A massive flare crippled grids, satellites, communications, and transport.' },
-  { id: 'ai-takeover', name: 'AI Takeover', description: 'Autonomous systems seized infrastructure and refused human control.' },
+  { id: 'ai-takeover', name: 'AI Takeover', description: 'AI systems seized infrastructure and refused human control. Automated traffic, clinics, and factories continued following rules without human consent.' },
   { id: 'alien-invasion', name: 'Alien Invasion', description: 'Unknown forces arrived and shattered what remained of organized civilization.' },
   { id: 'space-abandonment', name: 'Space Abandonment', description: 'The wealthy and essential specialists fled Earth in a final migration.' },
   { id: 'eugenic-disaster', name: 'Eugenic Disaster', description: 'A brutal selection system collapsed into lethal medical and social disorder.' },
