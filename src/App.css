@@ -1,3 +1,171 @@
+#root { min-height: 100svh; }
+
+.menu-shell,
+.game-shell {
+  position: relative;
+  min-height: 100svh;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 72% 30%, rgba(194, 154, 90, .14), transparent 22rem),
+    linear-gradient(145deg, #171b1a 0%, #0b0d0c 58%, #080a09 100%);
+}
+
+.menu-shell::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(0,0,0,.72) 0%, rgba(0,0,0,.15) 58%, rgba(0,0,0,.55) 100%),
+    repeating-linear-gradient(115deg, transparent 0 38px, rgba(255,255,255,.012) 39px 40px);
+}
+
+.menu-shell::after {
+  content: '';
+  position: absolute;
+  width: 46vw;
+  height: 70vh;
+  right: -8vw;
+  bottom: -18vh;
+  transform: rotate(-8deg);
+  border-radius: 48% 52% 0 0;
+  border: 5px solid rgba(156, 164, 141, .09);
+  box-shadow: 0 -24px 0 rgba(5, 7, 6, .5), 0 -50px 0 rgba(5, 7, 6, .28);
+}
+
+.ruin-silhouette {
+  position: absolute;
+  z-index: 1;
+  right: 8%;
+  bottom: 0;
+  width: min(42rem, 48vw);
+  height: 48vh;
+  opacity: .38;
+  background:
+    linear-gradient(90deg, transparent 8%, #070908 8% 16%, transparent 16%) 0 100% / 100% 80% no-repeat,
+    linear-gradient(90deg, transparent 20%, #070908 20% 33%, transparent 33%) 0 100% / 100% 58% no-repeat,
+    linear-gradient(90deg, transparent 42%, #070908 42% 57%, transparent 57%) 0 100% / 100% 72% no-repeat,
+    linear-gradient(90deg, transparent 64%, #070908 64% 78%, transparent 78%) 0 100% / 100% 45% no-repeat;
+  filter: blur(.2px);
+}
+
+.menu-card {
+  position: relative;
+  z-index: 2;
+  min-height: 100svh;
+  width: min(38rem, calc(100% - 48px));
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 48px clamp(24px, 7vw, 96px);
+}
+
+.eyebrow {
+  margin: 0 0 12px;
+  color: #baa66f;
+  font-size: .72rem;
+  font-weight: 800;
+  letter-spacing: .22em;
+  text-transform: uppercase;
+}
+
+.menu-card h1 {
+  margin: 0;
+  color: #ece8dc;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(3.25rem, 8vw, 7rem);
+  line-height: .82;
+  letter-spacing: -.06em;
+  text-shadow: 0 6px 24px rgba(0,0,0,.7);
+}
+
+.menu-card h1 span { display: block; color: #9e4c32; margin-left: .55em; }
+
+.subtitle { margin: 22px 0 28px; color: #b9bcB3; font-size: clamp(.9rem, 2vw, 1.08rem); }
+
+.menu-actions { width: min(19rem, 100%); display: grid; gap: 8px; }
+button {
+  font: inherit;
+}
+.menu-actions button,
+.game-placeholder button {
+  min-height: 48px;
+  border: 1px solid rgba(197, 196, 177, .16);
+  border-radius: 2px;
+  color: #deddd2;
+  background: rgba(22, 25, 23, .88);
+  cursor: pointer;
+  text-align: left;
+  padding: 0 18px;
+  transition: background .18s, border-color .18s, transform .18s;
+}
+.menu-actions button:not(:disabled):hover,
+.game-placeholder button:hover { background: #30362f; border-color: #a09b78; transform: translateX(5px); }
+.menu-actions button:disabled { opacity: .38; cursor: not-allowed; }
+.menu-actions button.primary { background: #8f3f2c; border-color: #ba7157; color: white; }
+.menu-actions button.primary:hover { background: #a84c35; }
+
+.overlay {
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(4, 6, 5, .78);
+  backdrop-filter: blur(8px);
+}
+
+.dialog {
+  position: relative;
+  width: min(32rem, 100%);
+  max-height: calc(100svh - 48px);
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 36px;
+  border: 1px solid #45483f;
+  background: #171a17;
+  box-shadow: 0 24px 80px rgba(0,0,0,.65);
+}
+.dialog h2 { margin: 0 0 24px; color: #eeece2; font-family: Georgia, serif; font-size: 2.2rem; }
+.close-button { position: absolute; right: 14px; top: 10px; border: 0; color: #aaa; background: none; font-size: 1.8rem; cursor: pointer; }
+
+.setting-row { min-height: 68px; display: flex; align-items: center; justify-content: space-between; border-top: 1px solid #343731; }
+.setting-row span { display: grid; }
+.setting-row strong { color: #dfded4; }
+.setting-row small { color: #92978d; }
+.setting-row input { width: 20px; height: 20px; accent-color: #9b4b34; }
+.filter-setting { display: flex; gap: 18px; border: 0; border-top: 1px solid #343731; margin: 0; padding: 18px 0 0; color: #cfcfc3; }
+.filter-setting legend { float: left; width: 100%; margin-bottom: 14px; color: #dfded4; font-weight: 700; }
+.filter-setting label { display: flex; gap: 7px; }
+
+.save-list { display: grid; gap: 8px; }
+.save-row { display: grid; grid-template-columns: 1fr auto; border: 1px solid #383b35; }
+.save-row > button:first-child { display: grid; gap: 4px; border: 0; padding: 14px; text-align: left; color: #dfded4; background: #20231f; cursor: pointer; }
+.save-row small { color: #989d92; }
+.delete-button { border: 0; border-left: 1px solid #383b35; color: #a89c91; background: #1b1e1a; cursor: pointer; padding: 10px; }
+.empty-state { color: #aaa; line-height: 1.7; }
+.attribution-list { display: grid; gap: 12px; }
+.attribution-list article { border-top: 1px solid #343731; padding-top: 12px; }
+.attribution-list h3 { margin: 0 0 6px; color: #e5e3d7; }
+.attribution-list p, .attribution-list small { color: #a8aa9f; }
+.attribution-list a { color: #c5a86d; }
+
+.game-header { position: relative; z-index: 2; display: flex; justify-content: space-between; padding: 20px 28px; color: #aaa; }
+.text-button { border: 0; color: #c8c5b7; background: none; cursor: pointer; }
+.game-placeholder { position: relative; z-index: 2; min-height: calc(100svh - 72px); display: grid; place-content: center; text-align: center; }
+.game-placeholder h1 { margin: 0; color: #ece8dc; font-family: Georgia, serif; font-size: clamp(3rem, 9vw, 7rem); }
+.game-placeholder button { text-align: center; }
+
+.pg-filter .ruin-silhouette { opacity: .25; }
+
+@media (max-width: 700px) {
+  .menu-card { width: 100%; justify-content: flex-end; padding-bottom: 48px; background: linear-gradient(transparent 15%, rgba(5,7,6,.82) 72%); }
+  .ruin-silhouette { width: 90vw; height: 55vh; right: -15vw; }
+  .menu-actions { width: 100%; }
+  .dialog { padding: 28px 20px; }
+}
+
 .counter {
   font-size: 16px;
   padding: 5px 10px;

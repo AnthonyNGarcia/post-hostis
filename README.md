@@ -1,32 +1,41 @@
-# React + TypeScript + Vite
+# Post Hostis
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+A browser-based, single-player post-apocalyptic survival game built with React, TypeScript, Vite, and Node.js.
 
-Currently, two official plugins are available:
+## Current Scaffold
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- Main menu with New Game, Continue, Load Game, Settings, and Attributions
+- Session-storage persistence for settings and save slots
+- Fullscreen and PG/immersive content-filter settings
+- Save/load/delete UI
+- Placeholder game-screen shell
+- Git LFS patterns for art, audio, and font assets
+- Offline-first asset structure under `public/assets`
 
-## React Compiler
+This is the menu and persistence scaffold only. Game mechanics are intentionally not implemented yet.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Development
 
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```powershell
+cd post-hostis
+npm.cmd run dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Open the local URL printed by Vite.
+
+## Validation
+
+```powershell
+npm.cmd run lint
+npm.cmd run build
+```
+
+## Persistence
+
+The prototype uses `sessionStorage`, so saves remain available while the browser tab/session remains active. Settings and saves are namespaced under `post-hostis.*` keys.
+
+## Assets
+
+Third-party assets will be stored in `public/assets` and tracked through Git LFS. Every asset must have its license and attribution added to `src/game/attributions.ts` before release.
+
+No third-party music or art has been added yet.
