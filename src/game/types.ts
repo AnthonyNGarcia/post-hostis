@@ -1,5 +1,8 @@
 export type FilterMode = 'pg' | 'immersive'
 export type Gender = 'male' | 'female'
+export type AttributeName = 'charisma' | 'intelligence' | 'strength' | 'endurance' | 'perception'
+export type Attributes = Record<AttributeName, number>
+export type ItemRarity = 'common' | 'useful' | 'rare' | 'exceptional'
 
 export interface GameSettings {
   fullscreen: boolean
@@ -27,12 +30,35 @@ export interface PrologueState {
   gender: Gender | null
   coworkerName: string
   complete: boolean
+  shelterId?: string
+  shelterName?: string
 }
 
 export interface InventoryItem {
   id: string
   name: string
   quantity: number
+  description?: string
+  category?: 'food' | 'medicine' | 'tool' | 'gear' | 'weapon' | 'material' | 'valuable' | 'knowledge'
+  rarity?: ItemRarity
+  value?: number
+  weight?: number
+  bonuses?: Partial<Attributes>
+  consumable?: boolean
+  equipped?: boolean
+}
+
+export interface PlayerProgress {
+  level: number
+  xp: number
+  xpToNext: number
+  attributes: Attributes
+  maxHealth: number
+  health: number
+  maxEnergy: number
+  carryCapacity: number
+  traitId: string | null
+  traitName: string | null
 }
 
 export interface GameplayState {
@@ -45,6 +71,8 @@ export interface GameplayState {
   inventory: InventoryItem[]
   party: string[]
   explored: number
+  seenEventIds?: string[]
+  player?: PlayerProgress
 }
 
 export interface GameSave {
